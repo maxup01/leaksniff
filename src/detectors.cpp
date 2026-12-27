@@ -3,11 +3,17 @@
 #include <cstdlib>
 
 static std::atomic<long> how_many_malloc_allocations{0};
+static std::atomic<long> how_many_calloc_allocations{0};
 static std::atomic<long> how_many_free{0};
 
 static void after_malloc(void *p, size_t size) {
         if (p)
                 how_many_malloc_allocations++;
+}
+
+static void after_calloc(void *p, size_t count, size_t size) {
+        if (p)
+                how_many_calloc_allocations++;
 }
 
 static void before_free(void *p) {
