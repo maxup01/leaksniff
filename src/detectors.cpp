@@ -4,6 +4,7 @@
 
 static std::atomic<long> how_many_malloc_allocations{0};
 static std::atomic<long> how_many_calloc_allocations{0};
+static std::atomic<long> how_many_realloc_allocations{0};
 static std::atomic<long> how_many_free{0};
 
 static void after_malloc(void *p, size_t size) {
@@ -14,6 +15,11 @@ static void after_malloc(void *p, size_t size) {
 static void after_calloc(void *p, size_t count, size_t size) {
         if (p)
                 how_many_calloc_allocations++;
+}
+
+static void after_realloc(void *p, size_t size) {
+        if (p)
+                how_many_realloc_allocations++;
 }
 
 static void before_free(void *p) {
@@ -44,6 +50,14 @@ static void *calloc_stub(size_t count, size_t size) {
         return p;
 }
 
+static void *realloc_stub(void *ptr, size_t size) {
+        void *p = realloc(ptr, size);
+
+        after_realloc(p, size);
+
+        return p;
+}
+
 static void free_stub(void *p) {
         before_free(p);
 
@@ -59,7 +73,8 @@ __attribute__((used,
                section("__DATA,__interpose"))) static const FunctionReplacement
     replacements[] = {{(const void *)malloc_stub, (const void *)malloc},
                       {(const void *)free_stub, (const void *)free},
-                      {(const void *)calloc_stub, (const void *)calloc}};
+                      {(const void *)calloc_stub, (const void *)calloc},
+                      {(const void *)realloc_stub, (const void *)realloc}};
 
 #else
 #error "Unsupported system"
