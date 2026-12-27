@@ -41,4 +41,11 @@ struct FunctionReplacement {
         const void *old_func;
 };
 
+__attribute__((used,
+               section("__DATA,__interpose"))) static const FunctionReplacement
+    replacements[] = {
+        {(const void *)malloc_stub, (const void *)malloc},
+        {(const void *)free_stub, (const void *)free},
+};
+
 #endif
