@@ -36,6 +36,14 @@ static void *malloc_stub(size_t size) {
         return p;
 }
 
+static void *calloc_stub(size_t count, size_t size) {
+        void *p = calloc(count, size);
+
+        after_calloc(p, count, size);
+
+        return p;
+}
+
 static void free_stub(void *p) {
         before_free(p);
 
@@ -49,10 +57,9 @@ struct FunctionReplacement {
 
 __attribute__((used,
                section("__DATA,__interpose"))) static const FunctionReplacement
-    replacements[] = {
-        {(const void *)malloc_stub, (const void *)malloc},
-        {(const void *)free_stub, (const void *)free},
-};
+    replacements[] = {{(const void *)malloc_stub, (const void *)malloc},
+                      {(const void *)free_stub, (const void *)free},
+                      {(const void *)calloc_stub, (const void *)calloc}};
 
 #else
 #error "Unsupported system"
