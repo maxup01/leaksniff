@@ -36,4 +36,9 @@ static void free_stub(void *p) {
         free(p);
 }
 
+struct FunctionReplacement {
+        const void *new_func;
+        const void *old_func;
+};
+
 #endif
