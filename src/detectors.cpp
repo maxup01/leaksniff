@@ -10,7 +10,7 @@ static void after_malloc(void *p, size_t size) {
                 how_many_malloc_allocations++;
 }
 
-static void after_free(void *p) {
+static void before_free(void *p) {
         if (p)
                 how_many_free++;
 }
@@ -19,3 +19,21 @@ __attribute__((destructor)) static void report() {
         fprintf(stderr, "malloc: %ld, free: %ld\n",
                 how_many_malloc_allocations.load(), how_many_free.load());
 }
+
+#if defined(__APPLE__)
+
+static void *malloc_stub(size_t size) {
+        void *p = malloc(size);
+
+        after_malloc(p, size);
+
+        return p;
+}
+
+static void free_stub(void *p) {
+        before_free(p);
+
+        free(p);
+}
+
+#endif
