@@ -48,4 +48,6 @@ __attribute__((used,
         {(const void *)free_stub, (const void *)free},
 };
 
+#else
+#error "Unsupported system"
 #endif
