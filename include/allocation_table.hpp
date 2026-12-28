@@ -10,6 +10,7 @@ class AllocationTable {
 
       public:
         void insert(void *p, size_t size);
+        /* Returns 0 when memory is not allocated on given pointer */
         size_t remove(void *p);
 
         __uint64_t live_blocks() const;
