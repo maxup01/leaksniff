@@ -2,6 +2,7 @@
 #define ALLOCATION_TABLE_HPP
 
 #include <cstdlib>
+#include <iostream>
 #include <mutex>
 #include <unordered_map>
 
@@ -19,6 +20,8 @@ class AllocationTable {
 
         __uint64_t live_blocks() const;
         __uint128_t live_bytes() const;
+
+        void print_leaks(std::ostream &out = std::cerr) const;
 };
 
 #endif
