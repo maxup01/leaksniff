@@ -2,11 +2,13 @@
 #define ALLOCATION_TABLE_HPP
 
 #include <cstdlib>
+#include <mutex>
 #include <unordered_map>
 
 class AllocationTable {
       private:
         std::unordered_map<void *, size_t> data{};
+        mutable std::mutex lock{};
 
       public:
         void insert(void *p, size_t size);
