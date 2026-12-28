@@ -22,6 +22,12 @@ size_t AllocationTable::remove(void *p) {
         return size;
 }
 
+bool AllocationTable::exist(void *p) const {
+        const std::lock_guard<std::mutex> guard(lock);
+
+        return data.contains(p);
+}
+
 __uint64_t AllocationTable::live_blocks() const {
         const std::lock_guard<std::mutex> guard(lock);
 

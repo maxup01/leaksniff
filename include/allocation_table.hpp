@@ -15,6 +15,8 @@ class AllocationTable {
         /* Returns 0 when memory is not allocated on given pointer */
         size_t remove(void *p);
 
+        bool exist(void *p) const;
+
         __uint64_t live_blocks() const;
         __uint128_t live_bytes() const;
 };
