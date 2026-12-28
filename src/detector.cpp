@@ -144,7 +144,7 @@ static void *realloc_stub(void *ptr, size_t size) {
 }
 
 static void *aligned_alloc_stub(size_t alignment, size_t size) {
-        void *p = aligned_alloc_stub(alignment, size);
+        void *p = aligned_alloc(alignment, size);
 
         after_aligned_alloc(p, size);
 
