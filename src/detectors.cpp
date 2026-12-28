@@ -36,6 +36,12 @@ static void before_free(void *p) {
 #if defined(__APPLE__)
 
 static std::atomic<long> how_many_reallocf_allocations{0};
+static std::atomic<long> how_many_posix_memalign_allocations{0};
+
+static void after_posix_memalign(int err, void **out, size_t size) {
+        if (err == 0)
+                how_many_posix_memalign_allocations++;
+}
 
 static void after_reallocf(void *p, size_t size) {
         if (p)
@@ -80,6 +86,12 @@ static void free_stub(void *p) {
         free(p);
 }
 
+static int posix_memalign_stub(void **out, size_t alignment, size_t size) {
+        int err = posix_memalign(out, alignment, size);
+        after_posix_memalign(err, out, size);
+        return err;
+}
+
 static void *reallocf_stub(void *ptr, size_t size) {
         void *p = reallocf(ptr, size);
 
@@ -102,7 +114,7 @@ __attribute__((used,
         {(const void *)aligned_alloc_stub, (const void *)aligned_alloc},
         {(const void *)free_stub, (const void *)free},
         {(const void *)reallocf_stub, (const void *)reallocf},
-};
+        {(const void *)posix_memalign_stub, (const void *)posix_memalign}};
 
 __attribute__((destructor)) static void report() {
         fprintf(stderr, "malloc: %ld, free: %ld\n",
