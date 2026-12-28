@@ -1,6 +1,9 @@
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
+#include <malloc/malloc.h>
+
+static std::atomic<__uint128_t> remaining_bytes_allocated{0};
 
 static std::atomic<long> how_many_malloc_allocations{0};
 static std::atomic<long> how_many_calloc_allocations{0};
@@ -9,28 +12,38 @@ static std::atomic<long> how_many_aligned_alloc_allocations{0};
 static std::atomic<long> how_many_free{0};
 
 static void after_malloc(void *p, size_t size) {
-        if (p)
+        if (p) {
                 how_many_malloc_allocations++;
+                remaining_bytes_allocated += size;
+        }
 }
 
 static void after_calloc(void *p, size_t count, size_t size) {
-        if (p)
+        if (p) {
                 how_many_calloc_allocations++;
+                remaining_bytes_allocated += (__uint128_t)count * size;
+        }
 }
 
 static void after_realloc(void *p, size_t size) {
-        if (p)
+        if (p) {
                 how_many_realloc_allocations++;
+                remaining_bytes_allocated += size;
+        }
 }
 
 static void after_aligned_alloc(void *p, size_t size) {
-        if (p)
+        if (p) {
                 how_many_aligned_alloc_allocations++;
+                remaining_bytes_allocated += size;
+        }
 }
 
 static void before_free(void *p) {
-        if (p)
+        if (p) {
                 how_many_free++;
+                remaining_bytes_allocated -= malloc_size(p);
+        }
 }
 
 #if defined(__APPLE__)
@@ -40,18 +53,24 @@ static std::atomic<long> how_many_posix_memalign_allocations{0};
 static std::atomic<long> how_many_valloc_allocations{0};
 
 static void after_posix_memalign(int err, void **out, size_t size) {
-        if (err == 0)
+        if (err == 0) {
                 how_many_posix_memalign_allocations++;
+                remaining_bytes_allocated += size;
+        }
 }
 
 static void after_valloc(void *p, size_t size) {
-        if (p)
+        if (p) {
                 how_many_valloc_allocations++;
+                remaining_bytes_allocated += size;
+        }
 }
 
 static void after_reallocf(void *p, size_t size) {
-        if (p)
+        if (p) {
                 how_many_reallocf_allocations++;
+                remaining_bytes_allocated += size;
+        }
 }
 
 static void *malloc_stub(size_t size) {
@@ -107,9 +126,13 @@ static int posix_memalign_stub(void **out, size_t alignment, size_t size) {
 }
 
 static void *reallocf_stub(void *ptr, size_t size) {
+        size_t old_size = ptr ? malloc_size(ptr) : 0;
+
         void *p = reallocf(ptr, size);
 
-        after_realloc(p, size);
+        remaining_bytes_allocated -= old_size;
+
+        after_reallocf(p, size);
 
         return p;
 }
