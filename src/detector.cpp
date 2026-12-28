@@ -1,7 +1,17 @@
+#include "allocation_table.hpp"
+#include "hook_guard.hpp"
 #include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <malloc/malloc.h>
+
+/* Never destroyed on purpose: report() runs as a destructor, and a table with
+ * static storage duration could already be gone by then. */
+static AllocationTable &allocation_table() {
+        static AllocationTable *table = new AllocationTable();
+
+        return *table;
+}
 
 static std::atomic<__uint128_t> remaining_bytes_allocated{0};
 
@@ -12,38 +22,59 @@ static std::atomic<__uint64_t> how_many_aligned_alloc_allocations{0};
 static std::atomic<__uint64_t> how_many_free{0};
 
 static void after_malloc(void *p, size_t size) {
-        if (p) {
-                how_many_malloc_allocations++;
-                remaining_bytes_allocated += size;
-        }
+        const HookGuard guard;
+
+        if (!p || guard.reentered)
+                return;
+
+        how_many_malloc_allocations++;
+        remaining_bytes_allocated += size;
+        allocation_table().insert(p, size);
 }
 
 static void after_calloc(void *p, size_t count, size_t size) {
-        if (p) {
-                how_many_calloc_allocations++;
-                remaining_bytes_allocated += (__uint128_t)count * size;
-        }
+        const HookGuard guard;
+
+        if (!p || guard.reentered)
+                return;
+
+        const size_t total = count * size;
+
+        how_many_calloc_allocations++;
+        remaining_bytes_allocated += total;
+        allocation_table().insert(p, total);
 }
 
 static void after_realloc(void *p, size_t size) {
-        if (p) {
-                how_many_realloc_allocations++;
-                remaining_bytes_allocated += size;
-        }
+        const HookGuard guard;
+
+        if (!p || guard.reentered)
+                return;
+
+        how_many_realloc_allocations++;
+        remaining_bytes_allocated += size;
+        allocation_table().insert(p, size);
 }
 
 static void after_aligned_alloc(void *p, size_t size) {
-        if (p) {
-                how_many_aligned_alloc_allocations++;
-                remaining_bytes_allocated += size;
-        }
+        const HookGuard guard;
+
+        if (!p || guard.reentered)
+                return;
+
+        how_many_aligned_alloc_allocations++;
+        remaining_bytes_allocated += size;
+        allocation_table().insert(p, size);
 }
 
 static void before_free(void *p) {
-        if (p) {
-                how_many_free++;
-                remaining_bytes_allocated -= malloc_size(p);
-        }
+        const HookGuard guard;
+
+        if (!p || guard.reentered)
+                return;
+
+        how_many_free++;
+        remaining_bytes_allocated -= allocation_table().remove(p);
 }
 
 #if defined(__APPLE__)
@@ -53,24 +84,36 @@ static std::atomic<__uint64_t> how_many_posix_memalign_allocations{0};
 static std::atomic<__uint64_t> how_many_valloc_allocations{0};
 
 static void after_posix_memalign(int err, void **out, size_t size) {
-        if (err == 0) {
-                how_many_posix_memalign_allocations++;
-                remaining_bytes_allocated += size;
-        }
+        const HookGuard guard;
+
+        if (err != 0 || !out || !*out || guard.reentered)
+                return;
+
+        how_many_posix_memalign_allocations++;
+        remaining_bytes_allocated += size;
+        allocation_table().insert(*out, size);
 }
 
 static void after_valloc(void *p, size_t size) {
-        if (p) {
-                how_many_valloc_allocations++;
-                remaining_bytes_allocated += size;
-        }
+        const HookGuard guard;
+
+        if (!p || guard.reentered)
+                return;
+
+        how_many_valloc_allocations++;
+        remaining_bytes_allocated += size;
+        allocation_table().insert(p, size);
 }
 
 static void after_reallocf(void *p, size_t size) {
-        if (p) {
-                how_many_reallocf_allocations++;
-                remaining_bytes_allocated += size;
-        }
+        const HookGuard guard;
+
+        if (!p || guard.reentered)
+                return;
+
+        how_many_reallocf_allocations++;
+        remaining_bytes_allocated += size;
+        allocation_table().insert(p, size);
 }
 
 static void *malloc_stub(size_t size) {
@@ -91,6 +134,9 @@ static void *calloc_stub(size_t count, size_t size) {
 
 static void *realloc_stub(void *ptr, size_t size) {
         void *p = realloc(ptr, size);
+
+        if (p && ptr)
+                before_free(ptr);
 
         after_realloc(p, size);
 
@@ -126,11 +172,10 @@ static int posix_memalign_stub(void **out, size_t alignment, size_t size) {
 }
 
 static void *reallocf_stub(void *ptr, size_t size) {
-        size_t old_size = ptr ? malloc_size(ptr) : 0;
-
         void *p = reallocf(ptr, size);
 
-        remaining_bytes_allocated -= old_size;
+        if (ptr)
+                before_free(ptr);
 
         after_reallocf(p, size);
 
@@ -171,6 +216,8 @@ static const char *u128_to_string(__uint128_t value, char *buf, size_t len) {
 }
 
 __attribute__((destructor)) static void report() {
+        const HookGuard guard;
+
         const __uint64_t mallocs = how_many_malloc_allocations.load();
         const __uint64_t callocs = how_many_calloc_allocations.load();
         const __uint64_t reallocs = how_many_realloc_allocations.load();
@@ -227,7 +274,9 @@ __attribute__((destructor)) static void report() {
                 fprintf(stderr, " (%.1f %s)", scaled, units[unit]);
         }
 
-        fprintf(stderr, "\n\n");
+        fprintf(stderr, "\n");
+
+        allocation_table().print_leaks();
 }
 
 #else
