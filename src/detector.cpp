@@ -5,11 +5,11 @@
 
 static std::atomic<__uint128_t> remaining_bytes_allocated{0};
 
-static std::atomic<long> how_many_malloc_allocations{0};
-static std::atomic<long> how_many_calloc_allocations{0};
-static std::atomic<long> how_many_realloc_allocations{0};
-static std::atomic<long> how_many_aligned_alloc_allocations{0};
-static std::atomic<long> how_many_free{0};
+static std::atomic<__uint64_t> how_many_malloc_allocations{0};
+static std::atomic<__uint64_t> how_many_calloc_allocations{0};
+static std::atomic<__uint64_t> how_many_realloc_allocations{0};
+static std::atomic<__uint64_t> how_many_aligned_alloc_allocations{0};
+static std::atomic<__uint64_t> how_many_free{0};
 
 static void after_malloc(void *p, size_t size) {
         if (p) {
@@ -48,9 +48,9 @@ static void before_free(void *p) {
 
 #if defined(__APPLE__)
 
-static std::atomic<long> how_many_reallocf_allocations{0};
-static std::atomic<long> how_many_posix_memalign_allocations{0};
-static std::atomic<long> how_many_valloc_allocations{0};
+static std::atomic<__uint64_t> how_many_reallocf_allocations{0};
+static std::atomic<__uint64_t> how_many_posix_memalign_allocations{0};
+static std::atomic<__uint64_t> how_many_valloc_allocations{0};
 
 static void after_posix_memalign(int err, void **out, size_t size) {
         if (err == 0) {
@@ -154,9 +154,80 @@ __attribute__((used,
         {(const void *)posix_memalign_stub, (const void *)posix_memalign},
         {(const void *)valloc_stub, (const void *)valloc}};
 
+static const char *u128_to_string(__uint128_t value, char *buf, size_t len) {
+        char *end = buf + len - 1;
+
+        *end = '\0';
+
+        if (value == 0)
+                *--end = '0';
+
+        while (value) {
+                *--end = (char)('0' + (unsigned)(value % 10));
+                value /= 10;
+        }
+
+        return end;
+}
+
 __attribute__((destructor)) static void report() {
-        fprintf(stderr, "malloc: %ld, free: %ld\n",
-                how_many_malloc_allocations.load(), how_many_free.load());
+        const __uint64_t mallocs = how_many_malloc_allocations.load();
+        const __uint64_t callocs = how_many_calloc_allocations.load();
+        const __uint64_t reallocs = how_many_realloc_allocations.load();
+        const __uint64_t reallocfs = how_many_reallocf_allocations.load();
+        const __uint64_t aligned_allocs =
+            how_many_aligned_alloc_allocations.load();
+        const __uint64_t posix_memaligns =
+            how_many_posix_memalign_allocations.load();
+        const __uint64_t vallocs = how_many_valloc_allocations.load();
+        const __uint64_t frees = how_many_free.load();
+
+        const __uint64_t allocations = mallocs + callocs + reallocs +
+                                       reallocfs + aligned_allocs +
+                                       posix_memaligns + vallocs;
+
+        const __uint128_t remaining = remaining_bytes_allocated.load();
+
+        char buf[48];
+        const char *remaining_text =
+            u128_to_string(remaining, buf, sizeof(buf));
+
+        fprintf(stderr,
+                "\n"
+                "  leaksniff report\n"
+                "  ---------------------------------\n"
+                "  malloc                %12llu\n"
+                "  calloc                %12llu\n"
+                "  realloc               %12llu\n"
+                "  reallocf              %12llu\n"
+                "  aligned_alloc         %12llu\n"
+                "  posix_memalign        %12llu\n"
+                "  valloc                %12llu\n"
+                "  ---------------------------------\n"
+                "  allocations           %12llu\n"
+                "  frees                 %12llu\n"
+                "  not freed             %12lld\n"
+                "  ---------------------------------\n"
+                "  bytes still allocated %12s",
+                mallocs, callocs, reallocs, reallocfs, aligned_allocs,
+                posix_memaligns, vallocs, allocations, frees,
+                (long long)(allocations - frees), remaining_text);
+
+        if (remaining >= 1024) {
+                static const char *const units[] = {"B",   "KiB", "MiB", "GiB",
+                                                    "TiB", "PiB", "EiB"};
+                double scaled = (double)remaining;
+                int unit = 0;
+
+                while (scaled >= 1024.0 && unit < 6) {
+                        scaled /= 1024.0;
+                        unit++;
+                }
+
+                fprintf(stderr, " (%.1f %s)", scaled, units[unit]);
+        }
+
+        fprintf(stderr, "\n\n");
 }
 
 #else
