@@ -2,8 +2,12 @@
 #define ALLOCATION_TABLE_HPP
 
 #include <cstdlib>
+#include <unordered_map>
 
 class AllocationTable {
+      private:
+        std::unordered_map<void *, size_t> data{};
+
       public:
         void insert(void *p, size_t size);
         size_t remove(void *p);
