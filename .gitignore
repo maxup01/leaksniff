@@ -4,3 +4,4 @@ ParticleLife
 cmake_install.cmake
 compile_commands.json
 CMakeFiles/
+build/
