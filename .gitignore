@@ -7,3 +7,4 @@ CMakeFiles/
 build/
 CTestTestfile*.cmake
 _deps
+test_runner*.cmake

@@ -40,7 +40,9 @@ if(LEAKSNIFF_BUILD_TESTS)
     add_executable(test_runner
         tests/hook_guard_test.cpp
         tests/allocation_table_test.cpp
+        tests/tracker_test.cpp
         src/allocation_table.cpp
+        src/tracker.cpp
     )
     target_link_libraries(test_runner PRIVATE GTest::gtest_main)
     target_include_directories(test_runner PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
