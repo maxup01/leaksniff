@@ -13,8 +13,6 @@ static AllocationTable &allocation_table() {
         return *table;
 }
 
-static std::atomic<__uint128_t> remaining_bytes_allocated{0};
-
 static std::atomic<__uint64_t> how_many_malloc_allocations{0};
 static std::atomic<__uint64_t> how_many_calloc_allocations{0};
 static std::atomic<__uint64_t> how_many_realloc_allocations{0};
@@ -28,7 +26,6 @@ static void after_malloc(void *p, size_t size) {
                 return;
 
         how_many_malloc_allocations++;
-        remaining_bytes_allocated += size;
         allocation_table().insert(p, size);
 }
 
@@ -41,7 +38,6 @@ static void after_calloc(void *p, size_t count, size_t size) {
         const size_t total = count * size;
 
         how_many_calloc_allocations++;
-        remaining_bytes_allocated += total;
         allocation_table().insert(p, total);
 }
 
@@ -52,7 +48,6 @@ static void after_realloc(void *p, size_t size) {
                 return;
 
         how_many_realloc_allocations++;
-        remaining_bytes_allocated += size;
         allocation_table().insert(p, size);
 }
 
@@ -63,7 +58,6 @@ static void after_aligned_alloc(void *p, size_t size) {
                 return;
 
         how_many_aligned_alloc_allocations++;
-        remaining_bytes_allocated += size;
         allocation_table().insert(p, size);
 }
 
@@ -74,7 +68,7 @@ static void before_free(void *p) {
                 return;
 
         how_many_free++;
-        remaining_bytes_allocated -= allocation_table().remove(p);
+        allocation_table().remove(p);
 }
 
 #if defined(__APPLE__)
@@ -90,7 +84,6 @@ static void after_posix_memalign(int err, void **out, size_t size) {
                 return;
 
         how_many_posix_memalign_allocations++;
-        remaining_bytes_allocated += size;
         allocation_table().insert(*out, size);
 }
 
@@ -101,7 +94,6 @@ static void after_valloc(void *p, size_t size) {
                 return;
 
         how_many_valloc_allocations++;
-        remaining_bytes_allocated += size;
         allocation_table().insert(p, size);
 }
 
@@ -112,7 +104,6 @@ static void after_reallocf(void *p, size_t size) {
                 return;
 
         how_many_reallocf_allocations++;
-        remaining_bytes_allocated += size;
         allocation_table().insert(p, size);
 }
 
@@ -199,22 +190,6 @@ __attribute__((used,
         {(const void *)posix_memalign_stub, (const void *)posix_memalign},
         {(const void *)valloc_stub, (const void *)valloc}};
 
-static const char *u128_to_string(__uint128_t value, char *buf, size_t len) {
-        char *end = buf + len - 1;
-
-        *end = '\0';
-
-        if (value == 0)
-                *--end = '0';
-
-        while (value) {
-                *--end = (char)('0' + (unsigned)(value % 10));
-                value /= 10;
-        }
-
-        return end;
-}
-
 __attribute__((destructor)) static void report() {
         const HookGuard guard;
 
@@ -233,12 +208,6 @@ __attribute__((destructor)) static void report() {
                                        reallocfs + aligned_allocs +
                                        posix_memaligns + vallocs;
 
-        const __uint128_t remaining = remaining_bytes_allocated.load();
-
-        char buf[48];
-        const char *remaining_text =
-            u128_to_string(remaining, buf, sizeof(buf));
-
         fprintf(stderr,
                 "\n"
                 "  leaksniff report\n"
@@ -253,26 +222,10 @@ __attribute__((destructor)) static void report() {
                 "  ---------------------------------\n"
                 "  allocations           %12llu\n"
                 "  frees                 %12llu\n"
-                "  not freed             %12lld\n"
-                "  ---------------------------------\n"
-                "  bytes still allocated %12s",
+                "  not freed             %12lld\n",
                 mallocs, callocs, reallocs, reallocfs, aligned_allocs,
                 posix_memaligns, vallocs, allocations, frees,
-                (long long)(allocations - frees), remaining_text);
-
-        if (remaining >= 1024) {
-                static const char *const units[] = {"B",   "KiB", "MiB", "GiB",
-                                                    "TiB", "PiB", "EiB"};
-                double scaled = (double)remaining;
-                int unit = 0;
-
-                while (scaled >= 1024.0 && unit < 6) {
-                        scaled /= 1024.0;
-                        unit++;
-                }
-
-                fprintf(stderr, " (%.1f %s)", scaled, units[unit]);
-        }
+                (long long)(allocations - frees));
 
         fprintf(stderr, "\n");
 
