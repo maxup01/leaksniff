@@ -31,8 +31,6 @@ void after_valloc(void *p, size_t size);
 void after_reallocf(void *p, size_t size);
 void after_posix_memalign(int err, void **out, size_t size);
 
-void report();
-
 #else
 #error "Unsupported system"
 #endif
