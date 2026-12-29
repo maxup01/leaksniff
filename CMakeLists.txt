@@ -36,4 +36,10 @@ if(LEAKSNIFF_BUILD_TESTS)
 
     enable_testing()
     include(GoogleTest)
+
+    add_executable(hook_guard_test tests/hook_guard_test.cpp)
+    target_link_libraries(hook_guard_test PRIVATE GTest::gtest_main)
+    target_include_directories(hook_guard_test PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+
+    gtest_discover_tests(hook_guard_test)
 endif()
