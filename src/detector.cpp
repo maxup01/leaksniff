@@ -251,6 +251,18 @@ extern "C" void *pvalloc(size_t size) noexcept {
         return p;
 }
 
+extern "C" void free(void *p) noexcept {
+        resolve();
+
+        /* Still resolving: leak the block rather than crash. */
+        if (!real_free)
+                return;
+
+        before_free(p);
+
+        real_free(p);
+}
+
 #else
 #error "Unsupported system"
 #endif
