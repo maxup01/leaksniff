@@ -10,11 +10,16 @@ SCRIPT = ROOT / "leaksniff.py"
 
 PREFIX = Path.home() / ".local"
 BIN = PREFIX / "bin"
-LIBRARY = PREFIX / "lib" / "detector.dylib"
 COMMAND = BIN / "leaksniff"
 
-ZSHRC = Path.home() / ".zshrc"
-PATH_LINE = 'export PATH="$HOME/.local/bin:$PATH"'
+LIBRARY_NAMES = {"darwin": "detector.dylib", "linux": "detector.so"}
+CMAKE_HINTS = {
+    "darwin": "brew install cmake",
+    "linux": "your package manager (apt, dnf, pacman, ...)",
+}
+
+POSIX_PATH_LINE = 'export PATH="$HOME/.local/bin:$PATH"'
+FISH_PATH_LINE = "fish_add_path $HOME/.local/bin"
 
 
 def run(*args):
@@ -23,28 +28,57 @@ def run(*args):
     subprocess.run([str(a) for a in args], check=True)
 
 
+def shell_config():
+    """Returns the startup file of the user's login shell and the line that
+    adds ~/.local/bin to PATH in that shell's syntax."""
+    home = Path.home()
+    shell = Path(os.environ.get("SHELL", "")).name
+
+    if shell == "zsh":
+        return home / ".zshrc", POSIX_PATH_LINE
+
+    if shell == "bash":
+        # macOS terminals start bash as a login shell, which skips ~/.bashrc.
+        if sys.platform == "darwin":
+            return home / ".bash_profile", POSIX_PATH_LINE
+
+        return home / ".bashrc", POSIX_PATH_LINE
+
+    if shell == "fish":
+        return home / ".config" / "fish" / "config.fish", FISH_PATH_LINE
+
+    return home / ".profile", POSIX_PATH_LINE
+
+
 def add_to_path():
-    """Adds ~/.local/bin to PATH in ~/.zshrc. Returns True if the file changed."""
+    """Adds ~/.local/bin to PATH in the shell's startup file. Returns that file
+    if it changed, or None."""
     if str(BIN) in os.environ.get("PATH", "").split(os.pathsep):
-        return False
+        return None
 
-    text = ZSHRC.read_text() if ZSHRC.exists() else ""
+    config, line = shell_config()
 
-    if PATH_LINE in text:
-        return False
+    text = config.read_text() if config.exists() else ""
 
-    with ZSHRC.open("a") as f:
-        f.write(f"\n{PATH_LINE}\n")
+    if line in text:
+        return None
 
-    return True
+    config.parent.mkdir(parents=True, exist_ok=True)
+
+    with config.open("a") as f:
+        f.write(f"\n{line}\n")
+
+    return config
 
 
 def main():
-    if sys.platform != "darwin":
+    if sys.platform not in LIBRARY_NAMES:
         sys.exit("Unsupported platform")
 
+    library = PREFIX / "lib" / LIBRARY_NAMES[sys.platform]
+
     if shutil.which("cmake") is None:
-        sys.exit("cmake not found. Install it first, e.g. brew install cmake")
+        sys.exit(f"cmake not found. Install it first with {CMAKE_HINTS[sys.platform]}")
 
     if not SCRIPT.exists():
         sys.exit(f"Missing file: {SCRIPT}")
@@ -54,8 +88,8 @@ def main():
     run("cmake", "--build", BUILD)
     run("cmake", "--install", BUILD, "--prefix", PREFIX)
 
-    if not LIBRARY.exists():
-        sys.exit(f"{LIBRARY} was not created. Is the CMake target named 'detector'?")
+    if not library.exists():
+        sys.exit(f"{library} was not created. Is the CMake target named 'detector'?")
 
     # chmod +x leaksniff.py, then copy it as the `leaksniff` command
     SCRIPT.chmod(0o755)
@@ -66,8 +100,10 @@ def main():
 
     print(f"Installed: {COMMAND}")
 
-    if add_to_path():
-        print(f"Added {BIN} to PATH in {ZSHRC}")
+    config = add_to_path()
+
+    if config:
+        print(f"Added {BIN} to PATH in {config}")
 
     print("Done. Open a new terminal and run: leaksniff ./program")
 

@@ -12,3 +12,4 @@ test_runner*.cmake
 **/detector.so
 cmake_test_discovery*
 lib/
+__pycache__/
