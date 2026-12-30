@@ -140,6 +140,9 @@ __attribute__((constructor)) static void resolve() {
         resolve_one(real_posix_memalign, "posix_memalign");
         resolve_one(real_valloc, "valloc");
         resolve_one(real_pvalloc, "pvalloc");
+        /* Only in glibc 2.43 and newer; free() is the fallback. */
+        resolve_one(real_free_sized, "free_sized");
+        resolve_one(real_free_aligned_sized, "free_aligned_sized");
         resolve_one(real_free, "free");
 
         resolving = false;
@@ -189,6 +192,26 @@ extern "C" void *reallocarray(void *ptr, size_t count, size_t size) noexcept {
                 before_free(ptr);
 
         after_reallocarray(p, count, size);
+
+        return p;
+}
+
+extern "C" void *aligned_alloc(size_t alignment, size_t size) noexcept {
+        resolve();
+
+        void *p = real_aligned_alloc(alignment, size);
+
+        after_aligned_alloc(p, size);
+
+        return p;
+}
+
+extern "C" void *memalign(size_t alignment, size_t size) noexcept {
+        resolve();
+
+        void *p = real_memalign(alignment, size);
+
+        after_memalign(p, size);
 
         return p;
 }
