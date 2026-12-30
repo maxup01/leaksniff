@@ -65,7 +65,19 @@ __attribute__((destructor)) void report() {
 
 #elif defined(__linux__)
 
+/* It frees the emergency exception pool libstdc++ allocates at startup, which
+ * would otherwise show up as a leak. Weak, so a runtime without it is fine. */
+namespace __gnu_cxx {
+
+__attribute__((weak)) void __freeres();
+
+}
+
 __attribute__((destructor)) void report() {
+        /* Before the guard, so the free reaches the table. */
+        if (__gnu_cxx::__freeres)
+                __gnu_cxx::__freeres();
+
         const HookGuard guard;
 
         const __uint64_t mallocs = how_many_malloc_allocations.load();
