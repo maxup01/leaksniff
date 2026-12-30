@@ -126,7 +126,7 @@ template <typename F> static void resolve_one(F &slot, const char *name) {
         slot = reinterpret_cast<F>(dlsym(RTLD_NEXT, name));
 }
 
-static void resolve() {
+__attribute__((constructor)) static void resolve() {
         if (real_free || resolving)
                 return;
 
@@ -145,9 +145,6 @@ static void resolve() {
 
         resolving = false;
 }
-
-/* Resolve before main so threads never race on the first call. */
-__attribute__((constructor)) static void resolve_at_load() { resolve(); }
 
 #else
 #error "Unsupported system"
