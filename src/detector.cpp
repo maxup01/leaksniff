@@ -155,6 +155,16 @@ extern "C" void *malloc(size_t size) noexcept {
         return p;
 }
 
+extern "C" void *calloc(size_t count, size_t size) noexcept {
+        resolve();
+
+        void *p = real_calloc(count, size);
+
+        after_calloc(p, count, size);
+
+        return p;
+}
+
 #else
 #error "Unsupported system"
 #endif
