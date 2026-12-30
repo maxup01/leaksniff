@@ -237,6 +237,20 @@ extern "C" void *valloc(size_t size) noexcept {
         return p;
 }
 
+extern "C" void *pvalloc(size_t size) noexcept {
+        resolve();
+
+        void *p = real_pvalloc(size);
+
+        /* pvalloc rounds up to whole pages, and pvalloc(0) still gets one. */
+        const size_t page = static_cast<size_t>(sysconf(_SC_PAGESIZE));
+        const size_t rounded = size ? (size + page - 1) & ~(page - 1) : page;
+
+        after_pvalloc(p, rounded);
+
+        return p;
+}
+
 #else
 #error "Unsupported system"
 #endif
