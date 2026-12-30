@@ -90,6 +90,65 @@ __attribute__((used,
         {(const void *)valloc_stub, (const void *)valloc}};
 
 #elif defined(__linux__)
+
+#include <cstring>
+#include <dlfcn.h>
+#include <malloc.h>
+#include <unistd.h>
+
+using malloc_fn = void *(*)(size_t);
+using calloc_fn = void *(*)(size_t, size_t);
+using realloc_fn = void *(*)(void *, size_t);
+using reallocarray_fn = void *(*)(void *, size_t, size_t);
+using aligned_alloc_fn = void *(*)(size_t, size_t);
+using posix_memalign_fn = int (*)(void **, size_t, size_t);
+using valloc_fn = void *(*)(size_t);
+using free_fn = void (*)(void *);
+using free_sized_fn = void (*)(void *, size_t);
+using free_aligned_sized_fn = void (*)(void *, size_t, size_t);
+
+static malloc_fn real_malloc = nullptr;
+static calloc_fn real_calloc = nullptr;
+static realloc_fn real_realloc = nullptr;
+static reallocarray_fn real_reallocarray = nullptr;
+static aligned_alloc_fn real_aligned_alloc = nullptr;
+static aligned_alloc_fn real_memalign = nullptr;
+static posix_memalign_fn real_posix_memalign = nullptr;
+static valloc_fn real_valloc = nullptr;
+static valloc_fn real_pvalloc = nullptr;
+static free_fn real_free = nullptr;
+static free_sized_fn real_free_sized = nullptr;
+static free_aligned_sized_fn real_free_aligned_sized = nullptr;
+
+static thread_local bool resolving = false;
+
+template <typename F> static void resolve_one(F &slot, const char *name) {
+        slot = reinterpret_cast<F>(dlsym(RTLD_NEXT, name));
+}
+
+static void resolve() {
+        if (real_free || resolving)
+                return;
+
+        resolving = true;
+
+        resolve_one(real_malloc, "malloc");
+        resolve_one(real_calloc, "calloc");
+        resolve_one(real_realloc, "realloc");
+        resolve_one(real_reallocarray, "reallocarray");
+        resolve_one(real_aligned_alloc, "aligned_alloc");
+        resolve_one(real_memalign, "memalign");
+        resolve_one(real_posix_memalign, "posix_memalign");
+        resolve_one(real_valloc, "valloc");
+        resolve_one(real_pvalloc, "pvalloc");
+        resolve_one(real_free, "free");
+
+        resolving = false;
+}
+
+/* Resolve before main so threads never race on the first call. */
+__attribute__((constructor)) static void resolve_at_load() { resolve(); }
+
 #else
 #error "Unsupported system"
 #endif
