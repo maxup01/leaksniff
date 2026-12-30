@@ -216,6 +216,27 @@ extern "C" void *memalign(size_t alignment, size_t size) noexcept {
         return p;
 }
 
+extern "C" int posix_memalign(void **out, size_t alignment,
+                              size_t size) noexcept {
+        resolve();
+
+        int err = real_posix_memalign(out, alignment, size);
+
+        after_posix_memalign(err, out, size);
+
+        return err;
+}
+
+extern "C" void *valloc(size_t size) noexcept {
+        resolve();
+
+        void *p = real_valloc(size);
+
+        after_valloc(p, size);
+
+        return p;
+}
+
 #else
 #error "Unsupported system"
 #endif
