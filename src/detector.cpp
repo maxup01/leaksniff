@@ -179,6 +179,20 @@ extern "C" void *realloc(void *ptr, size_t size) noexcept {
         return p;
 }
 
+extern "C" void *reallocarray(void *ptr, size_t count, size_t size) noexcept {
+        resolve();
+
+        void *p = real_reallocarray(ptr, count, size);
+
+        /* A zero total behaves like realloc(ptr, 0) */
+        if (ptr && (p || count == 0 || size == 0))
+                before_free(ptr);
+
+        after_reallocarray(p, count, size);
+
+        return p;
+}
+
 #else
 #error "Unsupported system"
 #endif
