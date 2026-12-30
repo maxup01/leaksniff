@@ -51,8 +51,6 @@ The program runs normally and the report goes to stderr when it exits:
   allocations                     16
   frees                           14
   not freed                        2
-  ---------------------------------
-  bytes still allocated         4106 (4.0 KiB)
 
   leaked blocks
   ---------------------------------
