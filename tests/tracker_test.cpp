@@ -88,6 +88,8 @@ TEST(TrackerTest, AfterVallocRecordsTheBlock) {
         EXPECT_EQ(allocation_table().remove(p), 4096u);
 }
 
+#if defined(__APPLE__)
+
 TEST(TrackerTest, AfterReallocfRecordsTheBlock) {
         void *const p = fake_pointer(0x10600);
         const __uint64_t before = how_many_reallocf_allocations.load();
@@ -97,6 +99,8 @@ TEST(TrackerTest, AfterReallocfRecordsTheBlock) {
         EXPECT_EQ(how_many_reallocf_allocations.load(), before + 1);
         EXPECT_EQ(allocation_table().remove(p), 32u);
 }
+
+#endif
 
 /* posix_memalign reports success through its return value and hands back the
  * pointer through an out parameter, so the hook records *out, not out. */

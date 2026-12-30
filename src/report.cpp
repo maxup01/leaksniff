@@ -46,7 +46,7 @@ __attribute__((destructor)) void report() {
 
         allocation_table().print_leaks();
 }
-
+#elif defined(__linux__)
 #else
 #error "Unsupported system"
 #endif

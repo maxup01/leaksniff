@@ -59,11 +59,20 @@ void before_free(void *p) {
         allocation_table().remove(p);
 }
 
-#if defined(__APPLE__)
+#if defined(__APPLE__) || defined(__linux__)
 
-std::atomic<__uint64_t> how_many_reallocf_allocations{0};
 std::atomic<__uint64_t> how_many_posix_memalign_allocations{0};
 std::atomic<__uint64_t> how_many_valloc_allocations{0};
+
+void after_posix_memalign(int err, void **out, size_t size) {
+        const HookGuard guard;
+
+        if (err != 0 || !out || !*out || guard.reentered)
+                return;
+
+        how_many_posix_memalign_allocations++;
+        allocation_table().insert(*out, size);
+}
 
 void after_valloc(void *p, size_t size) {
         const HookGuard guard;
@@ -75,6 +84,12 @@ void after_valloc(void *p, size_t size) {
         allocation_table().insert(p, size);
 }
 
+#endif
+
+#if defined(__APPLE__)
+
+std::atomic<__uint64_t> how_many_reallocf_allocations{0};
+
 void after_reallocf(void *p, size_t size) {
         const HookGuard guard;
 
@@ -85,15 +100,7 @@ void after_reallocf(void *p, size_t size) {
         allocation_table().insert(p, size);
 }
 
-void after_posix_memalign(int err, void **out, size_t size) {
-        const HookGuard guard;
-
-        if (err != 0 || !out || !*out || guard.reentered)
-                return;
-
-        how_many_posix_memalign_allocations++;
-        allocation_table().insert(*out, size);
-}
+#elif defined(__linux__)
 
 #else
 #error "Unsupported system"

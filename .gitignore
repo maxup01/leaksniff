@@ -8,3 +8,7 @@ build/
 CTestTestfile*.cmake
 _deps
 test_runner*.cmake
+**/test_runner
+**/detector.so
+cmake_test_discovery*
+lib/

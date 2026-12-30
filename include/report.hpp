@@ -5,6 +5,7 @@
 
 void report();
 
+#elif defined(__linux__)
 #else
 #error "Unsupported system"
 #endif

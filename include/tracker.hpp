@@ -18,16 +18,23 @@ void after_aligned_alloc(void *p, size_t size);
 
 void before_free(void *p);
 
-#if defined(__APPLE__)
+#if defined(__linux__) || defined(__APPLE__)
 
-extern std::atomic<__uint64_t> how_many_reallocf_allocations;
 extern std::atomic<__uint64_t> how_many_posix_memalign_allocations;
 extern std::atomic<__uint64_t> how_many_valloc_allocations;
 
-void after_valloc(void *p, size_t size);
-void after_reallocf(void *p, size_t size);
 void after_posix_memalign(int err, void **out, size_t size);
+void after_valloc(void *p, size_t size);
 
+#endif
+
+#if defined(__APPLE__)
+
+extern std::atomic<__uint64_t> how_many_reallocf_allocations;
+
+void after_reallocf(void *p, size_t size);
+
+#elif defined(__linux__)
 #else
 #error "Unsupported system"
 #endif

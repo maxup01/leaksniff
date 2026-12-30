@@ -89,6 +89,7 @@ __attribute__((used,
         {(const void *)posix_memalign_stub, (const void *)posix_memalign},
         {(const void *)valloc_stub, (const void *)valloc}};
 
+#elif defined(__linux__)
 #else
 #error "Unsupported system"
 #endif
