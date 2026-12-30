@@ -88,20 +88,6 @@ TEST(TrackerTest, AfterVallocRecordsTheBlock) {
         EXPECT_EQ(allocation_table().remove(p), 4096u);
 }
 
-#if defined(__APPLE__)
-
-TEST(TrackerTest, AfterReallocfRecordsTheBlock) {
-        void *const p = fake_pointer(0x10600);
-        const __uint64_t before = how_many_reallocf_allocations.load();
-
-        after_reallocf(p, 32);
-
-        EXPECT_EQ(how_many_reallocf_allocations.load(), before + 1);
-        EXPECT_EQ(allocation_table().remove(p), 32u);
-}
-
-#endif
-
 /* posix_memalign reports success through its return value and hands back the
  * pointer through an out parameter, so the hook records *out, not out. */
 TEST(TrackerTest, AfterPosixMemalignRecordsThePointerItWasGiven) {
@@ -219,3 +205,37 @@ TEST(TrackerTest, NestedBeforeFreeRecordsNothing) {
 
         EXPECT_FALSE(allocation_table().exist(p));
 }
+
+#if defined(__APPLE__)
+
+TEST(TrackerTest, AfterReallocfRecordsTheBlock) {
+        void *const p = fake_pointer(0x10600);
+        const __uint64_t before = how_many_reallocf_allocations.load();
+
+        after_reallocf(p, 32);
+
+        EXPECT_EQ(how_many_reallocf_allocations.load(), before + 1);
+        EXPECT_EQ(allocation_table().remove(p), 32u);
+}
+
+#elif defined(__linux__)
+
+TEST(TrackerTest, AfterMemalignRecordsTheBlock) {
+        void *const p = fake_pointer(0x10d00);
+        const __uint64_t before = how_many_memalign_allocations.load();
+
+        after_memalign(p, 256);
+
+        EXPECT_EQ(how_many_memalign_allocations.load(), before + 1);
+        EXPECT_EQ(allocation_table().remove(p), 256u);
+}
+
+TEST(TrackerTest, AfterMemalignIgnoresAFailedAllocation) {
+        const __uint64_t before = how_many_memalign_allocations.load();
+
+        after_memalign(nullptr, 256);
+
+        EXPECT_EQ(how_many_memalign_allocations.load(), before);
+}
+
+#endif

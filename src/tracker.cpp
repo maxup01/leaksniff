@@ -102,6 +102,18 @@ void after_reallocf(void *p, size_t size) {
 
 #elif defined(__linux__)
 
+std::atomic<__uint64_t> how_many_memalign_allocations{0};
+
+void after_memalign(void *p, size_t size) {
+        const HookGuard guard;
+
+        if (!p || guard.reentered)
+                return;
+
+        how_many_memalign_allocations++;
+        allocation_table().insert(p, size);
+}
+
 #else
 #error "Unsupported system"
 #endif
