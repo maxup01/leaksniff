@@ -8,13 +8,23 @@ the address and size of every block that was never freed.
 
 No recompilation needed: it works on an already-built binary.
 
+## Platforms
+
+| Platform | Injection               | Hooked functions                                                                                                           |
+| -------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| macOS    | `DYLD_INSERT_LIBRARIES` | `malloc`, `calloc`, `realloc`, `reallocf`, `aligned_alloc`, `posix_memalign`, `valloc`, `free`                             |
+| Linux    | `LD_PRELOAD`            | `malloc`, `calloc`, `realloc`, `reallocarray`, `aligned_alloc`, `memalign`, `posix_memalign`, `valloc`, `pvalloc`, `free`, |
+|          |                         | `free_sized`, `free_aligned_sized`                                                                                         |
+
+C++ `new` and `delete` are counted too, because the standard library implements
+them on top of `malloc` and `free`.
+
 > [!CAUTION]
-> macOS only for now. The detector relies on `DYLD_INSERT_LIBRARIES` and Darwin
-> function interposition, so it will not build or run on Linux or Windows.
+> Windows is not supported.
 
 ## Requirements
 
-- macOS
+- macOS, or Linux with glibc
 - CMake 3.30+
 - A C++20 compiler
 - Python 3
@@ -25,15 +35,30 @@ No recompilation needed: it works on an already-built binary.
 python3 install.py
 ```
 
-This builds the library, copies it to `~/.local/lib/detector.dylib`, installs
-the `leaksniff` command into `~/.local/bin`, and adds that directory to your
-`PATH` in `~/.zshrc` if it isn't there already. Open a new terminal afterwards.
+This builds the library, copies it to `~/.local/lib` (`detector.dylib` on
+macOS, `detector.so` on Linux), installs the `leaksniff` command into
+`~/.local/bin`, and adds that directory to your `PATH` if it isn't there
+already. The line goes into the startup file of the shell in `$SHELL`:
+
+| Shell         | File                         |
+| ------------- | ---------------------------- |
+| zsh           | `~/.zshrc`                   |
+| bash on Linux | `~/.bashrc`                  |
+| bash on macOS | `~/.bash_profile`            |
+| fish          | `~/.config/fish/config.fish` |
+| anything else | `~/.profile`                 |
+
+Open a new terminal afterwards.
 
 ## Run
 
 ```sh
 leaksniff ./program [arguments...]
 ```
+
+`leaksniff` injects the library with `DYLD_INSERT_LIBRARIES` on macOS and
+`LD_PRELOAD` on Linux, keeping any libraries already listed there, and exits
+with the program's own exit code.
 
 The program runs normally and the report goes to stderr when it exits:
 
@@ -59,3 +84,11 @@ The program runs normally and the report goes to stderr when it exits:
   ---------------------------------
   2 blocks, 4106 bytes
 ```
+
+On Linux the counter rows are `malloc`, `calloc`, `realloc`, `reallocarray`,
+`aligned_alloc`, `memalign`, `posix_memalign`, `valloc` and `pvalloc`.
+
+## Limitations
+
+- Statically linked binaries and setuid programs ignore `LD_PRELOAD` and
+  `DYLD_INSERT_LIBRARIES`, so nothing is recorded for them.
