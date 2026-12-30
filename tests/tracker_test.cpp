@@ -256,4 +256,24 @@ TEST(TrackerTest, AfterPvallocIgnoresAFailedAllocation) {
         EXPECT_EQ(how_many_pvalloc_allocations.load(), before);
 }
 
+/* reallocarray takes a count and an element size like calloc; the table
+ * stores their product. */
+TEST(TrackerTest, AfterReallocarrayRecordsTheBlock) {
+        void *const p = fake_pointer(0x10f00);
+        const __uint64_t before = how_many_reallocarray_allocations.load();
+
+        after_reallocarray(p, 8, 16);
+
+        EXPECT_EQ(how_many_reallocarray_allocations.load(), before + 1);
+        EXPECT_EQ(allocation_table().remove(p), 128u);
+}
+
+TEST(TrackerTest, AfterReallocarrayIgnoresAFailedAllocation) {
+        const __uint64_t before = how_many_reallocarray_allocations.load();
+
+        after_reallocarray(nullptr, 8, 16);
+
+        EXPECT_EQ(how_many_reallocarray_allocations.load(), before);
+}
+
 #endif

@@ -38,9 +38,11 @@ void after_reallocf(void *p, size_t size);
 
 extern std::atomic<__uint64_t> how_many_memalign_allocations;
 extern std::atomic<__uint64_t> how_many_pvalloc_allocations;
+extern std::atomic<__uint64_t> how_many_reallocarray_allocations;
 
 void after_memalign(void *p, size_t size);
 void after_pvalloc(void *p, size_t size);
+void after_reallocarray(void *p, size_t count, size_t size);
 
 #else
 #error "Unsupported system"

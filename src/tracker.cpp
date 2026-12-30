@@ -104,6 +104,7 @@ void after_reallocf(void *p, size_t size) {
 
 std::atomic<__uint64_t> how_many_memalign_allocations{0};
 std::atomic<__uint64_t> how_many_pvalloc_allocations{0};
+std::atomic<__uint64_t> how_many_reallocarray_allocations{0};
 
 void after_memalign(void *p, size_t size) {
         const HookGuard guard;
@@ -123,6 +124,18 @@ void after_pvalloc(void *p, size_t size) {
 
         how_many_pvalloc_allocations++;
         allocation_table().insert(p, size);
+}
+
+void after_reallocarray(void *p, size_t count, size_t size) {
+        const HookGuard guard;
+
+        if (!p || guard.reentered)
+                return;
+
+        const size_t total = count * size;
+
+        how_many_reallocarray_allocations++;
+        allocation_table().insert(p, total);
 }
 
 #else
