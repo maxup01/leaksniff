@@ -24,4 +24,7 @@ class AllocationTable {
         void print_leaks(std::ostream &out = std::cerr) const;
 };
 
+/* One table for the whole process */
+AllocationTable &allocation_table();
+
 #endif

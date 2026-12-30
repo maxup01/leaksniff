@@ -2,6 +2,14 @@
 #include <cstdlib>
 #include <iomanip>
 
+/* Never destroyed on purpose: report() runs as a destructor, and a table with
+ * static storage duration could already be gone by then. */
+AllocationTable &allocation_table() {
+        static AllocationTable *table = new AllocationTable();
+
+        return *table;
+}
+
 void AllocationTable::insert(void *p, size_t size) {
         const std::lock_guard<std::mutex> guard(lock);
 

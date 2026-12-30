@@ -1,14 +1,6 @@
 #include "tracker.hpp"
 #include "hook_guard.hpp"
 
-/* Never destroyed on purpose: report() runs as a destructor, and a table with
- * static storage duration could already be gone by then. */
-AllocationTable &allocation_table() {
-        static AllocationTable *table = new AllocationTable();
-
-        return *table;
-}
-
 std::atomic<__uint64_t> how_many_malloc_allocations{0};
 std::atomic<__uint64_t> how_many_calloc_allocations{0};
 std::atomic<__uint64_t> how_many_realloc_allocations{0};

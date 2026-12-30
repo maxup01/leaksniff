@@ -243,3 +243,12 @@ TEST(AllocationTableTest, ConcurrentRemovesEmptyTheTable) {
         EXPECT_EQ(table.live_blocks(), 0u);
         EXPECT_EQ(live_bytes_of(table), 0u);
 }
+
+/* allocation_table() hands out one table for the whole process, so every call
+ * has to name the same object rather than build a new one. */
+TEST(AllocationTableTest, AccessorReturnsTheSameObjectEveryCall) {
+        AllocationTable &first = allocation_table();
+        AllocationTable &second = allocation_table();
+
+        EXPECT_EQ(&first, &second);
+}

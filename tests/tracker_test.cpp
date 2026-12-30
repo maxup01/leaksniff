@@ -215,7 +215,3 @@ TEST(TrackerTest, NestedBeforeFreeRecordsNothing) {
 
         EXPECT_FALSE(allocation_table().exist(p));
 }
-
-TEST(TrackerTest, AllocationTableIsTheSameObjectEveryCall) {
-        EXPECT_EQ(&allocation_table(), &allocation_table());
-}

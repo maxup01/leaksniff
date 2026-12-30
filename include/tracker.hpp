@@ -5,9 +5,6 @@
 #include <atomic>
 #include <cstdlib>
 
-/* One table for the whole process */
-AllocationTable &allocation_table();
-
 extern std::atomic<__uint64_t> how_many_malloc_allocations;
 extern std::atomic<__uint64_t> how_many_calloc_allocations;
 extern std::atomic<__uint64_t> how_many_realloc_allocations;
