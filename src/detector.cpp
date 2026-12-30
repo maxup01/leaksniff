@@ -165,6 +165,20 @@ extern "C" void *calloc(size_t count, size_t size) noexcept {
         return p;
 }
 
+extern "C" void *realloc(void *ptr, size_t size) noexcept {
+        resolve();
+
+        void *p = real_realloc(ptr, size);
+
+        /* glibc's realloc(ptr, 0) frees ptr and returns NULL. */
+        if (ptr && (p || size == 0))
+                before_free(ptr);
+
+        after_realloc(p, size);
+
+        return p;
+}
+
 #else
 #error "Unsupported system"
 #endif
