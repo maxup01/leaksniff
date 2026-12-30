@@ -91,7 +91,6 @@ __attribute__((used,
 
 #elif defined(__linux__)
 
-#include <cstring>
 #include <dlfcn.h>
 #include <malloc.h>
 #include <unistd.h>
@@ -144,6 +143,16 @@ __attribute__((constructor)) static void resolve() {
         resolve_one(real_free, "free");
 
         resolving = false;
+}
+
+extern "C" void *malloc(size_t size) noexcept {
+        resolve();
+
+        void *p = real_malloc(size);
+
+        after_malloc(p, size);
+
+        return p;
 }
 
 #else
