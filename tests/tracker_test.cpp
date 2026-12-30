@@ -238,4 +238,22 @@ TEST(TrackerTest, AfterMemalignIgnoresAFailedAllocation) {
         EXPECT_EQ(how_many_memalign_allocations.load(), before);
 }
 
+TEST(TrackerTest, AfterPvallocRecordsTheBlock) {
+        void *const p = fake_pointer(0x10e00);
+        const __uint64_t before = how_many_pvalloc_allocations.load();
+
+        after_pvalloc(p, 4096);
+
+        EXPECT_EQ(how_many_pvalloc_allocations.load(), before + 1);
+        EXPECT_EQ(allocation_table().remove(p), 4096u);
+}
+
+TEST(TrackerTest, AfterPvallocIgnoresAFailedAllocation) {
+        const __uint64_t before = how_many_pvalloc_allocations.load();
+
+        after_pvalloc(nullptr, 4096);
+
+        EXPECT_EQ(how_many_pvalloc_allocations.load(), before);
+}
+
 #endif

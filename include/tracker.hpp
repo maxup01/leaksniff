@@ -37,8 +37,10 @@ void after_reallocf(void *p, size_t size);
 #elif defined(__linux__)
 
 extern std::atomic<__uint64_t> how_many_memalign_allocations;
+extern std::atomic<__uint64_t> how_many_pvalloc_allocations;
 
 void after_memalign(void *p, size_t size);
+void after_pvalloc(void *p, size_t size);
 
 #else
 #error "Unsupported system"
